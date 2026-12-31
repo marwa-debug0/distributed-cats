@@ -1,3 +1,4 @@
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Scanner;
 import java.util.concurrent.BlockingQueue;
@@ -17,7 +18,13 @@ public class Main {
                 new Node(1, "localhost", 5101),
                 new Node(2, "localhost", 5102));
 
-
+        // a list of all the nodes except the current node
+        List<Node> peers = new ArrayList<>();
+        for (Node n : nodes) {
+            if (n.id() != id) {
+                peers.add(n);
+            }
+        }
 
 
         //  the two clocks
@@ -31,11 +38,7 @@ public class Main {
         // File partagée entre le thread de réception et le thread de traitement
         BlockingQueue<Message> inbox = new LinkedBlockingQueue<>();
         ReceiverThread receiver = new ReceiverThread(nodes.get(id).port(), inbox);
-        ProcessorThread processor = new ProcessorThread(inbox,
-                m -> {
-                    vc.onReceive(m.vc()); //update the vc when receiving
-                    System.out.println("[recu] (rec_vc ="+Arrays.toString(m.vc())+" | local_vc="+vc+" | L="+ lc.getTime() + ") N" + m.sender() + ": " + m.payload()))
-                                                        };
+        ProcessorThread processor = new ProcessorThread(inbox, vc);
         receiver.start();
         processor.start();
 
@@ -44,8 +47,8 @@ public class Main {
         while (console.hasNextLine()) {
             String text = console.nextLine();
             if (text.equals("quit")) break;
-
-            int[] msgVc = vc.sendEvent(); // increments the vc (check the Vector clock class)
+            processor.broadcast(id, peers, text); //broadcast the msg to all nodes
+            /*int[] msgVc = vc.sendEvent(); // increments the vc (check the Vector clock class)
             int msgLc= lc.sendEvent(); // increments Lamport clock (check the Lamport clock class)
 
             Message msg = new Message(id, msgVc , text);
@@ -53,7 +56,7 @@ public class Main {
             System.out.println("[envoye] (VC="+ msg.encode()+ " | L="+msgLc+")"); // farewell
             for (Node n : nodes) {
                 if (n.id() != id) NetworkClient.sendTo(n, msg.encode());
-            }
+            }*/
         }
         receiver.shutdown();
         processor.interrupt();
